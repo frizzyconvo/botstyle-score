@@ -42,11 +42,11 @@ test('A1: trigram matches across stopwords ("took a deep breath")', () => {
 });
 
 // A2: contractions and possessives are tokenized differently from the lists.
-test('A2: "couldn\'t help but feel" matches "could help feel"', { todo: 'A2' }, () => {
+test('A2: "couldn\'t help but feel" matches "could help feel"', () => {
   assert.ok(hitList(slop("She couldn't help but feel watched.").trigramHits).includes('could help feel'));
 });
 
-test('A2: possessive "Aelara\'s" matches the slop word "aelara"', { todo: 'A2' }, () => {
+test('A2: possessive "Aelara\'s" matches the slop word "aelara"', () => {
   assert.ok(hitList(slop("Aelara's sword gleamed.").wordHits).includes('aelara'));
 });
 

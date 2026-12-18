@@ -21,7 +21,8 @@ export function normalizeText(text) {
 }
 
 export function wordsOnlyLower(s) {
-  const txt = normalizeQuotes(s.toLowerCase());
+  // NFKC first, as slop-forensics did, so ligatures and full-width letters compare equal
+  const txt = normalizeQuotes(s.normalize('NFKC').toLowerCase());
   const toks = txt.match(/[a-z']+/g) || [];
   // Strip leading/trailing apostrophes from each token
   return toks.map(t => t.replace(/^'+|'+$/g, '')).filter(t => t.length > 0);

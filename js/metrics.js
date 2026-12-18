@@ -3,21 +3,22 @@
 import { wordsOnlyLower, alphaTokens, countItems } from './utils.js';
 import { loadWordfreqEnFromFile, loadWordfreqEnFromUrl } from './wordfreq.js';
 
-// NLTK English stopwords (179 words)
+// NLTK English stopwords (179 words), the list slop-forensics removed when building the slop lists
 // Source: https://github.com/nltk/nltk_data/blob/gh-pages/packages/corpora/stopwords.zip
 const STOPWORDS = new Set([
-  "i","me","my","myself","we","our","ours","ourselves","you","your","yours",
-  "yourself","yourselves","he","him","his","himself","she","her","hers","herself",
-  "it","its","itself","they","them","their","theirs","themselves","what","which",
-  "who","whom","this","that","these","those","am","is","are","was","were","be",
-  "been","being","have","has","had","having","do","does","did","doing","a","an",
-  "the","and","but","if","or","because","as","until","while","of","at","by","for",
-  "with","about","against","between","into","through","during","before","after",
-  "above","below","to","from","up","down","in","out","on","off","over","under",
-  "again","further","then","once","here","there","when","where","why","how","all",
-  "any","both","each","few","more","most","other","some","such","no","nor","not",
-  "only","own","same","so","than","too","very","s","t","can","will","just","don",
-  "should","now"
+  "i","me","my","myself","we","our","ours","ourselves","you","you're","you've","you'll","you'd","your",
+  "yours","yourself","yourselves","he","him","his","himself","she","she's","her","hers","herself","it","it's",
+  "its","itself","they","them","their","theirs","themselves","what","which","who","whom","this","that",
+  "that'll","these","those","am","is","are","was","were","be","been","being","have","has","had","having","do",
+  "does","did","doing","a","an","the","and","but","if","or","because","as","until","while","of","at","by",
+  "for","with","about","against","between","into","through","during","before","after","above","below","to",
+  "from","up","down","in","out","on","off","over","under","again","further","then","once","here","there",
+  "when","where","why","how","all","any","both","each","few","more","most","other","some","such","no","nor",
+  "not","only","own","same","so","than","too","very","s","t","can","will","just","don","don't","should",
+  "should've","now","d","ll","m","o","re","ve","y","ain","aren","aren't","couldn","couldn't","didn","didn't",
+  "doesn","doesn't","hadn","hadn't","hasn","hasn't","haven","haven't","isn","isn't","ma","mightn","mightn't",
+  "mustn","mustn't","needn","needn't","shan","shan't","shouldn","shouldn't","wasn","wasn't","weren","weren't",
+  "won","won't","wouldn","wouldn't"
 ]);
 
 const FUNCTION_WORDS = new Set([
@@ -149,6 +150,16 @@ export async function loadSlopSets() {
   await loadSet("./data/slop_list_trigrams.json", slopTrigrams);
 }
 
+// Split a trailing clitic the way NLTK's word_tokenize does when the lists were built
+// ("couldn't" -> "could", "aelara's" -> "aelara"); the clitic itself is dropped.
+const CLITIC_RE = /^(.+?)(?:n't|'s|'re|'ve|'ll|'d|'m)$/;
+export function splitClitics(tokens) {
+  return tokens.map(t => {
+    const m = t.match(CLITIC_RE);
+    return m ? m[1] : t;
+  });
+}
+
 // Returns separate slop word and trigram scores (per 1k words)
 // Also tracks individual hits with frequencies when trackHits=true
 export function computeSlopIndex(tokens, trackHits = false) {
@@ -159,9 +170,12 @@ export function computeSlopIndex(tokens, trackHits = false) {
   const wordHitMap = trackHits ? new Map() : null;
   const triHitMap = trackHits ? new Map() : null;
 
+  // Tokens as the lists were built: clitics split off (possessives merge into the base word)
+  const listTokens = splitClitics(tokens);
+
   // Single-word matches only (slop_list.json)
   if (slopWords.size) {
-    for (const t of tokens) {
+    for (const t of listTokens) {
       if (slopWords.has(t)) {
         wordHitCount++;
         if (trackHits) {
@@ -173,7 +187,7 @@ export function computeSlopIndex(tokens, trackHits = false) {
 
   // Trigram matches only (slop_list_trigrams.json). The list was built from stopword-free
   // tokens ("took deep breath"), so match it against the same stream.
-  const triTokens = contentTokens(tokens);
+  const triTokens = contentTokens(listTokens);
   if (slopTrigrams.size && triTokens.length >= 3) {
     for (let i = 0; i < triTokens.length - 2; i++) {
       const tg = triTokens[i] + " " + triTokens[i + 1] + " " + triTokens[i + 2];
