@@ -58,7 +58,7 @@ test('A3: a stage-2 pattern matches its own example', () => {
 });
 
 // A4: RE_NOT_DASH needs two whitespace runs after "not" unless just/only/merely follows.
-test('A4: dash form matches with single spaces', { todo: 'A4' }, () => {
+test('A4: dash form matches with single spaces', () => {
   assert.ok(stage1("This isn't a game\u2014it is a war.").includes('RE_NOT_DASH'));
 });
 

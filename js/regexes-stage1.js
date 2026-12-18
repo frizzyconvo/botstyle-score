@@ -18,7 +18,7 @@ export const RE_NOT_BUT = new RegExp(
 
 // 2) Dash form "… not/n't … — pron + (BE or lexical) …"
 export const RE_NOT_DASH = new RegExp(
-  `\\b(?:\\w+n't|not)\\s+(?:just|only|merely)?\\s+` +
+  `\\b(?:\\w+n't|not)\\s+(?:(?:just|only|merely)\\s+)?` +
   `(?:(?![.?!]).){1,${MAXG}}?` +
   `(?:-|\\s-\\s|[\\u2014\\u2013])\\s*` +
   `${PRON}\\s+(?:(?:'re|are|'s|is|were|was)\\b|(?!'re|are|'s|is|were|was)[*_~]*[a-z]\\w*)`,
