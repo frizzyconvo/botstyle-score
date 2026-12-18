@@ -2,9 +2,9 @@
 // -*- coding: utf-8 -*-
 
 import { config } from 'dotenv';
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from 'fs';
 import { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { parseArgs } from 'util';
 
 // Load .env file
@@ -49,18 +49,47 @@ function promptText(userPrompt) {
   );
 }
 
+// Read the results file. A file that exists but can't be parsed is an error: treating it as
+// empty would overwrite every sample already saved in it.
+export function readResults(resultsPath) {
+  if (!existsSync(resultsPath)) return {};
+  const text = readFileSync(resultsPath, 'utf-8');
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    throw new Error(`Results file ${resultsPath} is unreadable (${e.message}); refusing to overwrite it`);
+  }
+}
+
+// Write to a temp file, then rename, so a crash mid-write can't leave a half-written file.
+export function writeResults(resultsPath, data) {
+  const dir = dirname(resultsPath);
+  if (!existsSync(dir)) {
+    mkdirSync(dir, { recursive: true });
+  }
+  const tmp = `${resultsPath}.tmp`;
+  writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf-8');
+  renameSync(tmp, resultsPath);
+}
+
+// Run fn over items with at most `limit` calls in flight.
+export async function runPool(items, limit, fn) {
+  const inFlight = new Set();
+  for (const item of items) {
+    const p = Promise.resolve().then(() => fn(item)).finally(() => inFlight.delete(p));
+    inFlight.add(p);
+    if (inFlight.size >= limit) {
+      await Promise.race(inFlight);
+    }
+  }
+  await Promise.all(inFlight);
+}
+
 async function atomicUpdateResults(resultsPath, modelId, sample = null, completedAt = null) {
   await fileLock.acquire(resultsPath);
 
   try {
-    let data = {};
-    if (existsSync(resultsPath)) {
-      try {
-        data = JSON.parse(readFileSync(resultsPath, 'utf-8'));
-      } catch (e) {
-        console.error(`Warning: Could not parse existing results file: ${e.message}`);
-      }
-    }
+    const data = readResults(resultsPath);
 
     if (!data[modelId]) {
       data[modelId] = {
@@ -89,27 +118,14 @@ async function atomicUpdateResults(resultsPath, modelId, sample = null, complete
       data[modelId].completed_at = completedAt;
     }
 
-    // Ensure directory exists
-    const dir = dirname(resultsPath);
-    if (!existsSync(dir)) {
-      mkdirSync(dir, { recursive: true });
-    }
-
-    writeFileSync(resultsPath, JSON.stringify(data, null, 2), 'utf-8');
+    writeResults(resultsPath, data);
   } finally {
     fileLock.release(resultsPath);
   }
 }
 
 function ensureModelHeader(resultsPath, modelId, endpoint, params, startedAt) {
-  let data = {};
-  if (existsSync(resultsPath)) {
-    try {
-      data = JSON.parse(readFileSync(resultsPath, 'utf-8'));
-    } catch (e) {
-      // Ignore parse errors for new files
-    }
-  }
+  const data = readResults(resultsPath);
 
   if (!data[modelId]) {
     data[modelId] = {
@@ -120,22 +136,13 @@ function ensureModelHeader(resultsPath, modelId, endpoint, params, startedAt) {
       samples: [],
     };
 
-    const dir = dirname(resultsPath);
-    if (!existsSync(dir)) {
-      mkdirSync(dir, { recursive: true });
-    }
-
-    writeFileSync(resultsPath, JSON.stringify(data, null, 2), 'utf-8');
+    writeResults(resultsPath, data);
   }
 }
 
 function getCompletedPrompts(resultsPath, modelId) {
-  if (!existsSync(resultsPath)) {
-    return { generated: new Set(), samples: {} };
-  }
-
-  try {
-    const data = JSON.parse(readFileSync(resultsPath, 'utf-8'));
+  {
+    const data = readResults(resultsPath);
     const modelData = data[modelId] || {};
     const samples = modelData.samples || [];
 
@@ -155,8 +162,6 @@ function getCompletedPrompts(resultsPath, modelId) {
     }
 
     return { generated, samples: samplesByIdx };
-  } catch (e) {
-    return { generated: new Set(), samples: {} };
   }
 }
 
@@ -417,24 +422,7 @@ async function main() {
   };
 
   // Run with concurrency limit
-  const pool = [];
-  for (const item of promptsToGenerate) {
-    const promise = processPrompt(item);
-    pool.push(promise);
-
-    if (pool.length >= workers) {
-      await Promise.race(pool);
-      // Remove completed promises
-      pool.splice(0, pool.length, ...pool.filter(p => {
-        let done = false;
-        p.then(() => { done = true; }).catch(() => { done = true; });
-        return !done;
-      }));
-    }
-  }
-
-  // Wait for remaining
-  await Promise.all(pool);
+  await runPool(promptsToGenerate, workers, processPrompt);
   console.log('\n');
 
   // Mark completion
@@ -446,7 +434,10 @@ async function main() {
   console.log(`results_file=${resultsPath}`);
 }
 
-main().catch(e => {
-  console.error('Fatal error:', e.message);
-  process.exit(1);
-});
+// Run only when executed directly, so tests can import the helpers above.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(e => {
+    console.error('Fatal error:', e.message);
+    process.exit(1);
+  });
+}
