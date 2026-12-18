@@ -171,10 +171,12 @@ export function computeSlopIndex(tokens, trackHits = false) {
     }
   }
 
-  // Trigram matches only (slop_list_trigrams.json)
-  if (slopTrigrams.size && n >= 3) {
-    for (let i = 0; i < n - 2; i++) {
-      const tg = tokens[i] + " " + tokens[i + 1] + " " + tokens[i + 2];
+  // Trigram matches only (slop_list_trigrams.json). The list was built from stopword-free
+  // tokens ("took deep breath"), so match it against the same stream.
+  const triTokens = contentTokens(tokens);
+  if (slopTrigrams.size && triTokens.length >= 3) {
+    for (let i = 0; i < triTokens.length - 2; i++) {
+      const tg = triTokens[i] + " " + triTokens[i + 1] + " " + triTokens[i + 2];
       if (slopTrigrams.has(tg)) {
         triHitCount++;
         if (trackHits) {

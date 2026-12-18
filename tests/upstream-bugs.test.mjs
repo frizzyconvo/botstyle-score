@@ -37,7 +37,7 @@ test('contrast detector runs with the local POS tagger', () => {
 });
 
 // A1: the trigram list is stopword-free, but matching keeps stopwords.
-test('A1: trigram matches across stopwords ("took a deep breath")', { todo: 'A1' }, () => {
+test('A1: trigram matches across stopwords ("took a deep breath")', () => {
   assert.ok(hitList(slop('She took a deep breath.').trigramHits).includes('took deep breath'));
 });
 
