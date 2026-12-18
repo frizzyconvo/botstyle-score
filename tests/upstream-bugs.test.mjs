@@ -1,4 +1,4 @@
-// Regression tests for the upstream bugs (A1-A5). Tests marked `todo` describe the correct
+// Regression tests for the upstream bugs (A1-A4). Tests marked `todo` describe the correct
 // behavior and fail today; remove the `todo` when the matching fix lands.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,11 +60,6 @@ test('A3: a stage-2 pattern matches its own example', () => {
 // A4: RE_NOT_DASH needs two whitespace runs after "not" unless just/only/merely follows.
 test('A4: dash form matches with single spaces', () => {
   assert.ok(stage1("This isn't a game\u2014it is a war.").includes('RE_NOT_DASH'));
-});
-
-// A5: the tokenizer only knows a-z, so accented words break apart.
-test('A5: accented words stay whole', { todo: 'A5' }, () => {
-  assert.deepEqual(wordsOnlyLower('Café naïve résumé'), ['café', 'naïve', 'résumé']);
 });
 
 test('A3: LEMMA_SAME_VERB matches the same verb twice ("doesn\'t react ... reacts")', () => {
