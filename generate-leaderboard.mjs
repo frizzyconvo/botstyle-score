@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // generate-leaderboard.mjs - Generate leaderboard from results/*.json
 
-import { readFileSync, writeFileSync, readdirSync } from 'fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'fs';
 import { join } from 'path';
 import {
   loadWordfreq,
@@ -18,6 +18,8 @@ import {
 } from './js/metrics.js';
 import { wordsOnlyLower, alphaTokens, countItems } from './js/utils.js';
 import { extractContrastMatches } from './js/contrast-detector.js';
+import { setPosTagger } from './js/pos-tagger.js';
+import winkPosTagger from 'wink-pos-tagger';
 
 // Patch global fetch to support local file paths for Node.js
 const originalFetch = global.fetch;
@@ -339,6 +341,10 @@ function processHumanBaseline() {
   console.log('\nProcessing human baseline...');
 
   const humanDir = './human_writing_samples';
+  if (!existsSync(humanDir)) {
+    console.log(' ⚠️ human_writing_samples/ not found (it is not published), skipping');
+    return null;
+  }
   const files = readdirSync(humanDir).filter(f => f.endsWith('.txt'));
 
   if (files.length === 0) {
@@ -443,6 +449,11 @@ async function main() {
     throw new Error('Slop sets are required for slop detection');
   }
 
+  // The page loads the POS tagger for stage-2 contrast patterns; use the same tagger here so
+  // leaderboard rows and user texts are measured the same way.
+  setPosTagger(winkPosTagger());
+  console.log(' ✓ POS tagger loaded');
+
   // Load existing leaderboard if it exists
   const outputPath = './data/leaderboard_results.json';
   let existingResults = {};
@@ -499,6 +510,9 @@ async function main() {
     const humanResult = processHumanBaseline();
     if (humanResult) {
       leaderboard.push(humanResult);
+    } else if (existingResults['human-baseline']) {
+      console.log('Keeping the cached human baseline');
+      leaderboard.push(existingResults['human-baseline']);
     }
   }
 
