@@ -83,6 +83,11 @@ function loadScript(url) {
   });
 }
 
+// Use an already-loaded tagger instead of the CDN (Node scripts and tests).
+export function setPosTagger(tagger) {
+  winkPOS = tagger;
+}
+
 export function hasPosTagger() {
   return winkPOS !== null;
 }
