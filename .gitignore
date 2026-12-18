@@ -4,3 +4,7 @@ human_writing_samples
 wordfreq_python
 experiments
 .env
+
+# Private working folders (never committed)
+dev/
+eval/
