@@ -49,6 +49,12 @@ Provenance of every list, pattern set and baseline that slop-score ships, as of 
   (NLTK `word_tokenize`, alphabetic tokens only), which splits "couldn't" into "could" + "n't"; that's why the
   list has "could help feel".
 
+## Tokenizer (applies to all three lists)
+
+Both slop-forensics and the page tokenize with `[a-zA-Z']+`, so accented letters split words ("café" becomes
+"caf", "naïve" becomes "na" + "ve"). That's consistent with how the lists were built, so it's left as is. If the
+lists are ever rebuilt, change the tokenizer on both sides together (for example to Unicode letters).
+
 ## Slop bigrams (`data/slop_list_bigrams.json`)
 
 Same method as the trigrams. 4 of 200 entries match the essay/varied lists; 100 match the top creative-writing
@@ -66,8 +72,12 @@ bigrams; the rest is **untraced**. The page loads this list but never uses it.
 ## Human writing profile (`data/human_writing_profile.json`)
 
 Byte-identical to slop-forensics `results_by_domain/human_writing/human_writing_profile.json` (top human
-bigrams and trigrams with counts, model name "human-authored"). The underlying human texts aren't named in
-either repo (**untraced**). Used only to rank the "over-represented phrases" read-out.
+bigrams and trigrams with counts, model name "human-authored", added 2025-11-01). Neither repo names the texts
+(**untraced**). Its top trigrams mix fiction ("took deep breath", "put arm around"), news ("new york times"),
+reference text ("late th century", "n mass noun") and recipes ("ground black pepper"), so it is a broad mixed
+corpus, not fiction alone. The profile it replaced (`results/human_slop_profile.json`, 177,477 texts) was
+Reddit r/WritingPrompts: its unknown-to-wordfreq words are mostly usernames and subreddit terms ("modmail",
+"apocalypseowl"). Used only to rank the "over-represented phrases" read-out.
 
 ## Word frequencies (`data/large_en.msgpack.gz`)
 
@@ -82,7 +92,9 @@ sources include Wikipedia, OpenSubtitles, SUBTLEX, NewsCrawl, Google Books, Redd
   uses). Each request asks for about 1,000 words, temperature 0.7 (`bench-model.mjs`).
 - **Models:** 22 result files in `results/`. Texts under 300 characters are skipped; the rest are concatenated
   per model.
-- **Human baseline row:** computed from `human_writing_samples/`, which isn't published (**untraced**). It sets
-  the lower end of the not-x-but-y scale.
+- **Human baseline row:** computed from `human_writing_samples/` (about 17.2 million words), which isn't
+  published (**untraced**). It sets the lower end of the not-x-but-y scale. Because the texts are missing, the
+  row can't be recomputed; on the `fixed-slop-score` leaderboard it still holds the values the unfixed code
+  produced (its trigram rate is undercounted the same way the models' were before the fix).
 - **Scale:** each component is min-max normalized over the leaderboard rows, widened 10% on both sides, then
   weighted 60/25/15. Adding or removing a row moves everyone's score.
