@@ -51,7 +51,7 @@ test('A2: possessive "Aelara\'s" matches the slop word "aelara"', () => {
 });
 
 // A3: no stage-2 pattern can match the tagged stream.
-test('A3: a stage-2 pattern matches its own example', { todo: 'A3' }, () => {
+test('A3: a stage-2 pattern matches its own example', () => {
   const { stream } = quiet(() => tagStreamWithOffsets(normalizeText('"It doesn\'t react. It whispers."'), 'verb'));
   const fired = Object.entries(STAGE2_REGEXES).filter(([, re]) => [...stream.matchAll(re)].length > 0);
   assert.ok(fired.length > 0, `tagged stream: ${stream}`);
@@ -65,4 +65,9 @@ test('A4: dash form matches with single spaces', { todo: 'A4' }, () => {
 // A5: the tokenizer only knows a-z, so accented words break apart.
 test('A5: accented words stay whole', { todo: 'A5' }, () => {
   assert.deepEqual(wordsOnlyLower('Café naïve résumé'), ['café', 'naïve', 'résumé']);
+});
+
+test('A3: LEMMA_SAME_VERB matches the same verb twice ("doesn\'t react ... reacts")', () => {
+  const { stream } = quiet(() => tagStreamWithOffsets(normalizeText('It doesn\'t react to light. It reacts to sound.'), 'lemma'));
+  assert.ok([...stream.matchAll(STAGE2_REGEXES.LEMMA_SAME_VERB)].length > 0, `lemma stream: ${stream}`);
 });

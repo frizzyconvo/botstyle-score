@@ -98,37 +98,36 @@ const NOUN_TAGS = new Set(['NN', 'NNS', 'NNP', 'NNPS']);
 const ADJ_TAGS = new Set(['JJ', 'JJR', 'JJS']);
 const ADV_TAGS = new Set(['RB', 'RBR', 'RBS']);
 
+// The stage-2 patterns were written for a tagger that marks be/do/have as auxiliaries (AUX),
+// not VERB: they spell out "was not just VERB", "doesn't VERB", "It's". Keep these as text.
+const AUX_LEMMAS = new Set(['be', 'do', 'have']);
+
+// Verbs that RE_LEMMA_SAME_VERB looks for as an upper-case lemma ("REACT ... REACT").
+const PATTERN_LEMMAS = new Set([
+  'react', 'speak', 'listen', 'learn', 'signal', 'warn', 'die', 'live', 'test', 'teach',
+  'amplify', 'interpret', 'translate', 'decode', 'emit'
+]);
+
+// posType: 'verb' | 'noun' | 'adj' | 'adv' | 'all' | 'lemma' ('lemma' = 'verb', except the
+// PATTERN_LEMMAS verbs become their upper-case lemma).
+function mapToken(token, posType) {
+  const posTag = token.pos; // Use 'pos' field, not 'tag'
+  const value = token.value;
+  if (!posTag) return value;
+  const isVerb = VERB_TAGS.has(posTag) && !AUX_LEMMAS.has(token.lemma);
+  if ((posType === 'verb' || posType === 'all') && isVerb) return 'VERB';
+  if (posType === 'lemma' && isVerb) {
+    return PATTERN_LEMMAS.has(token.lemma) ? token.lemma.toUpperCase() : 'VERB';
+  }
+  if ((posType === 'noun' || posType === 'all') && NOUN_TAGS.has(posTag)) return 'NOUN';
+  if ((posType === 'adj' || posType === 'all') && ADJ_TAGS.has(posTag)) return 'ADJ';
+  if ((posType === 'adv' || posType === 'all') && ADV_TAGS.has(posTag)) return 'ADV';
+  return value;
+}
+
 export function tagWithPos(text, posType = 'verb') {
   if (!winkPOS) return text;
-
-  const tagged = winkPOS.tagSentence(text);
-  const result = [];
-
-  for (const token of tagged) {
-    let out = token.value;
-    const posTag = token.pos;  // Use 'pos' field, not 'tag'
-
-    if (posTag) {
-      if (posType === 'verb' && VERB_TAGS.has(posTag)) {
-        out = 'VERB';
-      } else if (posType === 'noun' && NOUN_TAGS.has(posTag)) {
-        out = 'NOUN';
-      } else if (posType === 'adj' && ADJ_TAGS.has(posTag)) {
-        out = 'ADJ';
-      } else if (posType === 'adv' && ADV_TAGS.has(posTag)) {
-        out = 'ADV';
-      } else if (posType === 'all') {
-        if (VERB_TAGS.has(posTag)) out = 'VERB';
-        else if (NOUN_TAGS.has(posTag)) out = 'NOUN';
-        else if (ADJ_TAGS.has(posTag)) out = 'ADJ';
-        else if (ADV_TAGS.has(posTag)) out = 'ADV';
-      }
-    }
-
-    result.push(out);
-  }
-
-  return result.join(' ');
+  return winkPOS.tagSentence(text).map(t => mapToken(t, posType)).join(' ');
 }
 
 export function tagStreamWithOffsets(text, posType = 'verb') {
@@ -183,7 +182,6 @@ export function tagStreamWithOffsets(text, posType = 'verb') {
 
   for (let i = 0; i < tagged.length; i++) {
     const token = tagged[i];
-    const posTag = token.pos;  // Use 'pos' field, not 'tag'
     const value = token.value;
 
     // Find token in original text
@@ -194,24 +192,7 @@ export function tagStreamWithOffsets(text, posType = 'verb') {
       continue;
     }
 
-    // Map token to POS tag if applicable
-    let out = value;
-    if (posTag) {
-      if (posType === 'verb' && VERB_TAGS.has(posTag)) {
-        out = 'VERB';
-      } else if (posType === 'noun' && NOUN_TAGS.has(posTag)) {
-        out = 'NOUN';
-      } else if (posType === 'adj' && ADJ_TAGS.has(posTag)) {
-        out = 'ADJ';
-      } else if (posType === 'adv' && ADV_TAGS.has(posTag)) {
-        out = 'ADV';
-      } else if (posType === 'all') {
-        if (VERB_TAGS.has(posTag)) out = 'VERB';
-        else if (NOUN_TAGS.has(posTag)) out = 'NOUN';
-        else if (ADJ_TAGS.has(posTag)) out = 'ADJ';
-        else if (ADV_TAGS.has(posTag)) out = 'ADV';
-      }
-    }
+    const out = mapToken(token, posType);
 
     parts.push(out);
     const outLen = out.length;
@@ -230,12 +211,8 @@ export function tagStreamWithOffsets(text, posType = 'verb') {
         pieces.push([streamPos, streamPos + whitespace.length, rawPos, nextPos]);
         streamPos += whitespace.length;
         rawPos = nextPos;
-      } else {
-        // Add single space
-        parts.push(' ');
-        pieces.push([streamPos, streamPos + 1, rawPos, rawPos]);
-        streamPos += 1;
       }
+      // Adjacent tokens ("does" + "n't", "react" + ".") stay adjacent, as in the raw text.
     }
   }
 

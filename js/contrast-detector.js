@@ -125,73 +125,59 @@ export function extractContrastMatches(text) {
 
   console.log(`\n📊 Stage1 total matches: ${stage1MatchCount}`);
 
-  // Stage 2: Run POS-based regexes on tagged stream
+  // Stage 2: Run POS-based regexes on tagged streams. LEMMA_SAME_VERB needs the verbs it names
+  // as upper-case lemmas; every other pattern runs on the plain VERB stream.
   if (hasPosTagger() && Object.keys(STAGE2_REGEXES).length > 0) {
-    const { stream, pieces } = tagStreamWithOffsets(tNorm, 'verb');
-
-    // DEBUG: Log tagged stream
-    console.group('🔍 Stage2 POS Tagging Debug');
-    console.log('Original text:', tNorm.substring(0, 200) + (tNorm.length > 200 ? '...' : ''));
-    console.log('Tagged stream:', stream.substring(0, 2000) + (stream.length > 200 ? '...' : ''));
-    console.log('Number of pieces:', pieces.length);
-    console.log('First 10 pieces:', pieces.slice(0, 10));
-    console.groupEnd();
-
-    const streamStarts = pieces.map(p => p[0]);
-    const streamEnds = pieces.map(p => p[1]);
-
-    function streamToRaw(ss, se) {
-      const i = bisectRight(streamEnds, ss);
-      const j = bisectLeft(streamStarts, se) - 1;
-
-      if (i >= pieces.length || j < i) {
-        return null;
-      }
-
-      const rawS = Math.min(...pieces.slice(i, j + 1).map(p => p[2]));
-      const rawE = Math.max(...pieces.slice(i, j + 1).map(p => p[3]));
-      return [rawS, rawE];
-    }
-
+    const verbPatterns = Object.entries(STAGE2_REGEXES).filter(([name]) => name !== 'LEMMA_SAME_VERB');
+    const lemmaPatterns = Object.entries(STAGE2_REGEXES).filter(([name]) => name === 'LEMMA_SAME_VERB');
     let stage2MatchCount = 0;
-    for (const [pname, pregex] of Object.entries(STAGE2_REGEXES)) {
-      // Use matchAll if regex has 'g' flag, otherwise use single match
-      const matches = pregex.global ? Array.from(stream.matchAll(pregex)) : (() => {
-        const m = stream.match(pregex);
-        return m ? [m] : [];
-      })();
 
-      if (matches.length > 0) {
-        console.log(`  ✓ Pattern ${pname} matched ${matches.length} time(s)`);
-        stage2MatchCount += matches.length;
-      }
+    for (const [posType, patterns] of [['verb', verbPatterns], ['lemma', lemmaPatterns]]) {
+      if (!patterns.length) continue;
+      const { stream, pieces } = tagStreamWithOffsets(tNorm, posType);
+      console.log(`Stage2 ${posType} stream:`, stream.substring(0, 200) + (stream.length > 200 ? '...' : ''));
 
-      for (const match of matches) {
-        const mapRes = streamToRaw(match.index, match.index + match[0].length);
+      const streamStarts = pieces.map(p => p[0]);
+      const streamEnds = pieces.map(p => p[1]);
 
-        if (mapRes) {
+      const streamToRaw = (ss, se) => {
+        const i = bisectRight(streamEnds, ss);
+        const j = bisectLeft(streamStarts, se) - 1;
+        if (i >= pieces.length || j < i) return null;
+        const rawS = Math.min(...pieces.slice(i, j + 1).map(p => p[2]));
+        const rawE = Math.max(...pieces.slice(i, j + 1).map(p => p[3]));
+        return [rawS, rawE];
+      };
+
+      for (const [pname, pregex] of patterns) {
+        // Use matchAll if regex has 'g' flag, otherwise use single match
+        const matches = pregex.global ? Array.from(stream.matchAll(pregex)) : (() => {
+          const m = stream.match(pregex);
+          return m ? [m] : [];
+        })();
+
+        if (matches.length > 0) {
+          console.log(`  ✓ Pattern ${pname} matched ${matches.length} time(s)`);
+          stage2MatchCount += matches.length;
+        }
+
+        for (const match of matches) {
+          const mapRes = streamToRaw(match.index, match.index + match[0].length);
+          if (!mapRes) continue;
           const [rs, re] = mapRes;
           const rng = coveredSentenceRange(spans, rs, re);
-
-          if (rng) {
-            const [lo, hi] = rng;
-            const sentenceSpan = hi - lo + 1;
-
-            candidates.push({
-              lo,
-              hi,
-              raw_start: rs,
-              raw_end: re,
-              pattern_name: `S2_${pname}`,
-              match_text: tNorm.substring(rs, re).trim(),
-            });
-
-            console.log(`    Match: "${match[0].substring(0, 60)}..." (${sentenceSpan} sent)`);
-            if (sentenceSpan > 2) {
-              console.warn(`    ⚠ Pattern ${pname} matched ${sentenceSpan} sentences!`);
-              console.warn(`       Tagged match: "${match[0].substring(0, 150)}..."`);
-              console.warn(`       Raw text: "${tNorm.substring(rs, re).substring(0, 150)}..."`);
-            }
+          if (!rng) continue;
+          const [lo, hi] = rng;
+          candidates.push({
+            lo,
+            hi,
+            raw_start: rs,
+            raw_end: re,
+            pattern_name: `S2_${pname}`,
+            match_text: tNorm.substring(rs, re).trim(),
+          });
+          if (hi - lo + 1 > 2) {
+            console.warn(`    ⚠ Pattern ${pname} matched ${hi - lo + 1} sentences!`);
           }
         }
       }
