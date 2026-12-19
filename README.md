@@ -1,5 +1,10 @@
 # Slop-Score: Writing Metrics Analyzer
 
+> **This fork:** Sam Paech's slop-score with its bugs fixed (tag `fixed-slop-score`; the original as published
+> is tag `sam-slop-score`). See [CHANGELOG.md](CHANGELOG.md) for each fix and
+> [docs/sources.md](docs/sources.md) for where the word lists, patterns and baselines come from. Run the tests
+> with `npm test`.
+
 An in-browser text analysis tool that detects AI-generated "slop" patterns, repetitive language, and "Not X, but Y" constructions in writing.
 
 Try it at: https://eqbench.com/slop-score.html
