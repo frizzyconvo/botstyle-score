@@ -28,6 +28,21 @@ const FUNCTION_WORDS = new Set([
 ]);
 
 let wordfreq = null; // WordfreqEn instance
+let manifest = null; // data/manifest.json
+
+// Every data file the scorer reads is listed in data/manifest.json with its source. Load paths from it,
+// so a file without a manifest entry is never used.
+export async function loadManifest() {
+  if (manifest) return manifest;
+  const res = await fetch("./data/manifest.json");
+  if (!res.ok) throw new Error("data/manifest.json missing");
+  manifest = await res.json();
+  return manifest;
+}
+
+function manifestPaths(kind) {
+  return manifest.entries.filter(e => e.kind === kind).map(e => "./" + e.file);
+}
 let humanBigramFreq = new Map();
 let humanTrigramFreq = new Map();
 let slopWords = new Set();
@@ -95,10 +110,10 @@ export function filterNumericWords(wordCounts) {
 export async function loadWordfreq() {
   if (wordfreq) return;
 
+  await loadManifest();
+  const [path] = manifestPaths('frequencies');
+  if (!path) throw new Error("no 'frequencies' entry in data/manifest.json");
   const isBrowser = typeof window !== 'undefined';
-  const path = isBrowser
-    ? './data/large_en.msgpack.gz'
-    : './data/large_en.msgpack.gz';
 
   if (isBrowser) {
     wordfreq = await loadWordfreqEnFromUrl(path);
@@ -108,8 +123,11 @@ export async function loadWordfreq() {
 }
 
 export async function loadHumanProfile() {
-  const res = await fetch("./data/human_writing_profile.json");
-  if (!res.ok) throw new Error("human_writing_profile.json missing");
+  await loadManifest();
+  const [path] = manifestPaths('profile');
+  if (!path) throw new Error("no 'profile' entry in data/manifest.json");
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`${path} missing`);
   const j = await res.json();
   const hp = j["human-authored"] || j["human"] || j;
 
@@ -145,9 +163,11 @@ export async function loadSlopSets() {
     }
   }
 
-  await loadSet("./data/slop_list.json", slopWords);
-  await loadSet("./data/slop_list_bigrams.json", slopBigrams);
-  await loadSet("./data/slop_list_trigrams.json", slopTrigrams);
+  // Each kind can have several list files (one per source); their entries are merged.
+  await loadManifest();
+  for (const path of manifestPaths('words')) await loadSet(path, slopWords);
+  for (const path of manifestPaths('bigrams')) await loadSet(path, slopBigrams);
+  for (const path of manifestPaths('trigrams')) await loadSet(path, slopTrigrams);
 }
 
 // Split a trailing clitic the way NLTK's word_tokenize does when the lists were built

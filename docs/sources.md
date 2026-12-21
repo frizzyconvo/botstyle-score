@@ -3,7 +3,8 @@
 Provenance of every list, pattern set and baseline that slop-score ships, as of upstream commit `289264a`
 (tag `sam-slop-score`). Traced against [sam-paech/slop-forensics](https://github.com/sam-paech/slop-forensics)
 (commit `c313f04`, 2025-11-01), the toolkit that built the lists. Anything that couldn't be traced is marked
-**untraced**.
+**untraced**. The machine-readable version is `data/manifest.json`; `npm test` checks that every data file is
+listed there with a matching entry count and checksum.
 
 ## Summary
 
@@ -98,3 +99,8 @@ sources include Wikipedia, OpenSubtitles, SUBTLEX, NewsCrawl, Google Books, Redd
   produced (its trigram rate is undercounted the same way the models' were before the fix).
 - **Scale:** each component is min-max normalized over the leaderboard rows, widened 10% on both sides, then
   weighted 60/25/15. Adding or removing a row moves everyone's score.
+
+## Other files
+
+- `data/test.txt`: a short model-written story from the upstream regex tests (the test script was later
+  removed). Not used by the score.

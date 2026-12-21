@@ -3,6 +3,15 @@
 Changes to this fork of [sam-paech/slop-score](https://github.com/sam-paech/slop-score). Format:
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- `data/manifest.json`: every data file and pattern set with its source, method, tokenizer, license, entry
+  count and checksum. `js/metrics.js` loads the word lists, human profile and word frequencies through it, so
+  an unlisted file is never used, and several list files of one kind are merged. `tests/manifest.test.mjs` fails
+  when a file in `data/` has no entry, a count or checksum doesn't match, or an entry's link into
+  `docs/sources.md` is broken.
+
 ## [fixed-slop-score] - 2026-12-19
 
 Upstream slop-score with its bugs fixed, so it behaves as designed. Base: upstream `289264a` (tag
